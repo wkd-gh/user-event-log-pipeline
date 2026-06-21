@@ -1,0 +1,69 @@
+services:
+
+  # ── 1. ClickHouse: 이벤트 로그 저장소 ────────────────────────
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3-alpine
+    environment:
+      CLICKHOUSE_DB:       eventdb
+      CLICKHOUSE_USER:     default
+      CLICKHOUSE_PASSWORD: ""
+    ports:
+      - "8123:8123"   # HTTP 인터페이스 (clickhouse-connect 사용)
+      - "9000:9000"   # Native TCP (clickhouse-client CLI)
+    volumes:
+      - ch_data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  # ── 2. Metabase: BI 대시보드 ──────────────────────────────────
+  metabase:
+    image: metabase/metabase:v0.52.7
+    ports:
+      - "3000:3000"
+    environment:
+      MB_DB_TYPE:              h2          # 내장 H2 DB (소규모 데모용)
+      MB_ADMIN_EMAIL:          admin@example.com
+      JAVA_TIMEZONE:           Asia/Seoul
+      # Metabase 초기 관리자 계정 자동 생성
+      MB_SETUP_TOKEN:          ""
+    volumes:
+      - mb_data:/metabase-data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 60s    # JVM 기동 시간 여유
+
+  # ── 3. 앱: 이벤트 생성 + Metabase 자동 설정 ──────────────────
+  app:
+    build: .
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      metabase:
+        condition: service_healthy
+    environment:
+      # ClickHouse
+      CH_HOST:      clickhouse
+      CH_PORT:      8123
+      CH_DB:        eventdb
+      CH_USER:      default
+      CH_PASSWORD:  ""
+      # 이벤트 생성 수
+      EVENT_COUNT:  10000
+      # Metabase
+      METABASE_URL:        http://metabase:3000
+      MB_ADMIN_EMAIL:      admin@example.com
+      MB_ADMIN_PASSWORD:   adminpassword1!
+
+volumes:
+  ch_data:
+  mb_data:
