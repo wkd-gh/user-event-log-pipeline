@@ -35,7 +35,7 @@ services:
       # Metabase 초기 관리자 계정 자동 생성
       MB_SETUP_TOKEN:          ""
     volumes:
-      - mb_data:/metabase-data
+      - mb_data:/metabase.db
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health || exit 1"]
       interval: 10s

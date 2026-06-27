@@ -88,6 +88,7 @@ def init_schema(client) -> None:
         PARTITION BY toYYYYMM(occurred_at)
         ORDER BY (occurred_at, event_type, user_id)
     """)
+    client.command("TRUNCATE TABLE IF EXISTS eventdb.events")
     print("[SCHEMA] 테이블 초기화 완료")
 
 
